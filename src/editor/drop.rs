@@ -243,7 +243,7 @@ mod tests {
             Plan::Samples(s) => assert_eq!(s, vec![a.clone(), b.clone()]),
             _ => panic!("expected samples"),
         }
-        assert!(matches!(plan(&[txt.clone()]), Plan::Nothing(_)));
+        assert!(matches!(plan(std::slice::from_ref(&txt)), Plan::Nothing(_)));
         assert!(matches!(
             plan(&[a.clone(), dir.join("My Kit.klopfer")]),
             Plan::Kit(_)
