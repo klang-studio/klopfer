@@ -4,6 +4,13 @@ members = [".", "dsp", "xtask", "tools/testkit"]
 exclude = ["vendor"]
 resolver = "2"
 
+[workspace.dependencies]
+# DSP library, pinned to one commit (the one komponist uses). klang-synth lives in the same
+# repository and must share the `rev`, otherwise cargo builds two incompatible klang-dsp packages.
+# To work on klang-dsp and klopfer together, see "Working on klang-dsp" in README.md.
+klang-dsp = { git = "https://github.com/klang-studio/klang-dsp", rev = "f9556bda97fb0ef1ce5b53d05001256bf844e9f7" }
+klang-synth = { git = "https://github.com/klang-studio/klang-dsp", rev = "f9556bda97fb0ef1ce5b53d05001256bf844e9f7" }
+
 [package]
 name = "klopfer"
 version = "0.1.0"
