@@ -46,7 +46,7 @@ pub fn stretch(
     mode: StretchMode,
     cancelled: &dyn Fn() -> bool,
 ) -> Option<Sample> {
-    let pitch = (pitch_semis / 12.0).exp2();
+    let pitch = klang_dsp::units::semitones_to_ratio(pitch_semis);
     // Stretch by the combined factor, then resample: the resampling restores the length and
     // shifts the pitch
     let ratio = (time_ratio * pitch).clamp(0.05, 20.0);

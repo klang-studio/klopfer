@@ -134,12 +134,13 @@ mod tests {
         let mut seed = 1u32;
         for &t in times {
             let start = (t * SR) as usize;
-            for i in start..len.min(start + (0.15 * SR) as usize) {
+            let end = len.min(start + (0.15 * SR) as usize);
+            for (i, out) in data.iter_mut().enumerate().take(end).skip(start) {
                 seed ^= seed << 13;
                 seed ^= seed >> 17;
                 seed ^= seed << 5;
                 let noise = seed as f32 / u32::MAX as f32 * 2.0 - 1.0;
-                data[i] += noise * (-((i - start) as f32) / (0.03 * SR)).exp();
+                *out += noise * (-((i - start) as f32) / (0.03 * SR)).exp();
             }
         }
         Sample::mono(SR, data)

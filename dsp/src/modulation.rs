@@ -1,6 +1,12 @@
 //! Modulation: LFO, sources, the per-pad matrix and how matrix targets are scaled.
+//!
+//! Phase, wrap detection and shapes of the LFO come from [`klang_synth::CyclicLfo`]; sampler-core
+//! keeps the timing (one step per sample, the value read before the step, the rounded
+//! [`phase::increment`]), the voice RNG it shares with the noise source and the order of its
+//! draws, and the free-running `f32` phase per pad (in [`crate::engine`]).
 
-use std::f32::consts::TAU;
+use klang_dsp::phase;
+use klang_synth::{CyclicLfo, Shape};
 
 pub const NUM_SLOTS: usize = 8;
 
@@ -12,47 +18,7 @@ pub const TIME_RANGE_OCT: f32 = 4.0;
 pub const BITS_RANGE: f32 = 22.0;
 pub const DOWNSAMPLE_RANGE_OCT: f32 = 5.0;
 
-/// Small, fast PRNG (xorshift32) for noise, S&H and per-note random values.
-#[derive(Debug, Clone, Copy)]
-pub struct Rng(u32);
-
-impl Default for Rng {
-    fn default() -> Self {
-        Self(0x9e37_79b9)
-    }
-}
-
-impl Rng {
-    pub fn new(seed: u32) -> Self {
-        Self(seed.max(1))
-    }
-
-    #[inline]
-    fn next_u32(&mut self) -> u32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 17;
-        self.0 ^= self.0 << 5;
-        self.0
-    }
-
-    /// Uniform in `[0, 1)`
-    #[inline]
-    pub fn unipolar(&mut self) -> f32 {
-        (self.next_u32() >> 8) as f32 / (1u32 << 24) as f32
-    }
-
-    /// Uniform in `[-1, 1)`
-    #[inline]
-    pub fn bipolar(&mut self) -> f32 {
-        self.unipolar() * 2.0 - 1.0
-    }
-
-    /// Uniform in `0..n`, `n > 0`
-    #[inline]
-    pub fn below(&mut self, n: usize) -> usize {
-        (self.next_u32() as usize) % n
-    }
-}
+pub use klang_dsp::rng::Rng;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LfoShape {
@@ -65,47 +31,47 @@ pub enum LfoShape {
     SampleHold,
 }
 
-/// A bipolar LFO, phase in `[0, 1)`.
+impl LfoShape {
+    /// The [`klang_synth`] shape that evaluates this one.
+    #[inline]
+    const fn shape(self) -> Shape {
+        match self {
+            LfoShape::Sine => Shape::Sine,
+            LfoShape::Triangle => Shape::Triangle,
+            LfoShape::SawUp => Shape::SawUp,
+            LfoShape::SawDown => Shape::SawDown,
+            LfoShape::Square => Shape::Square,
+            LfoShape::SampleHold => Shape::SampleHold,
+        }
+    }
+}
+
+/// A bipolar LFO on a `u32` phase (one period = 2^32, see [`klang_dsp::phase`]).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Lfo {
-    phase: f32,
-    held: f32,
+    lfo: CyclicLfo,
 }
 
 impl Lfo {
+    /// Moves to `phase` (in periods) and draws a new sample-and-hold value from `rng`.
     pub fn reset(&mut self, phase: f32, rng: &mut Rng) {
-        self.phase = phase.rem_euclid(1.0);
-        self.held = rng.bipolar();
+        self.lfo.set_phase(phase::from_unit(phase));
+        self.lfo.set_held(rng.bipolar());
     }
 
     /// The value at the current phase without advancing.
     #[inline]
     pub fn value(&self, shape: LfoShape) -> f32 {
-        let p = self.phase;
-        match shape {
-            LfoShape::Sine => (TAU * p).sin(),
-            LfoShape::Triangle => 1.0 - 4.0 * (p - 0.5).abs(),
-            LfoShape::SawUp => 2.0 * p - 1.0,
-            LfoShape::SawDown => 1.0 - 2.0 * p,
-            LfoShape::Square => {
-                if p < 0.5 {
-                    1.0
-                } else {
-                    -1.0
-                }
-            }
-            LfoShape::SampleHold => self.held,
-        }
+        self.lfo.value(shape.shape())
     }
 
-    /// Returns the current value and advances by one sample.
+    /// Returns the current value and advances by one sample; a new cycle draws the next
+    /// sample-and-hold value from `rng`.
     #[inline]
     pub fn next(&mut self, shape: LfoShape, freq_hz: f32, sample_rate: f32, rng: &mut Rng) -> f32 {
         let out = self.value(shape);
-        self.phase += freq_hz / sample_rate;
-        if self.phase >= 1.0 {
-            self.phase = self.phase.fract();
-            self.held = rng.bipolar();
+        if self.lfo.advance(phase::increment(freq_hz, sample_rate)) {
+            self.lfo.set_held(rng.bipolar());
         }
         out
     }
@@ -311,17 +277,5 @@ mod tests {
         let m = ModValues::evaluate(&slots, &sources);
         assert!((m.cutoff - 0.25).abs() < 1e-6);
         assert_eq!(m.pitch, 0.0);
-    }
-
-    #[test]
-    fn rng_ranges() {
-        let mut rng = Rng::new(7);
-        for _ in 0..10_000 {
-            let u = rng.unipolar();
-            let b = rng.bipolar();
-            assert!((0.0..1.0).contains(&u));
-            assert!((-1.0..1.0).contains(&b));
-            assert!(rng.below(3) < 3);
-        }
     }
 }

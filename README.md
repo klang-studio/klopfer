@@ -57,9 +57,14 @@ tools/reaper-render-test.py   end-to-end test rendering through REAPER
 vendor/               forks of nice-plug, baseview and egui-baseview (git submodules), see vendor/README.md
 ```
 
+`dsp/src` is synced from komponist's `sampler-core` (see the header of `dsp/src/lib.rs`). It builds on
+[klang-dsp](https://github.com/klang-studio/klang-dsp) and its `klang-synth` crate, which are expected
+in a checkout next to this repository (`../klang-dsp`).
+
 ## Building
 
 ```bash
+git clone https://github.com/klang-studio/klang-dsp ../klang-dsp   # DSP primitives, see Layout
 git submodule update --init                     # patched dependencies in vendor/
 cargo xtask bundle klopfer --release            # target/bundled/Klopfer.{vst3,clap}
 cargo xtask bundle-universal klopfer --release  # macOS universal binary (arm64 + x86_64)
