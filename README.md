@@ -101,9 +101,11 @@ klang-synth = { path = "klang-dsp/klang-synth" }
 While the patch is active cargo rewrites the klang-dsp entries in `Cargo.lock`; do not commit that
 change (`git checkout Cargo.lock`). When the klang-dsp change is pushed, set its commit hash as `rev`
 of both `klang-dsp` and `klang-synth` in the root `Cargo.toml` (they must share one `rev`, otherwise
-cargo builds two incompatible klang-dsp packages), run `cargo update -p klang-dsp` and commit both
-with the klopfer change that needs it. Keep the `rev` in step with komponist, whose `sampler-core`
-`dsp/src` is synced from.
+cargo builds two incompatible klang-dsp packages), run `cargo update -p klang-dsp` **without** the
+patch (no `--config` flags; comment out the `[patch…]` table of a parent `.cargo/config.toml` until
+the commit is done, otherwise cargo keeps the local packages), check that both entries in
+`Cargo.lock` have a `source = "git+…?rev=…"` line, and commit both with the klopfer change that needs
+it. Keep the `rev` in step with komponist, whose `sampler-core` `dsp/src` is synced from.
 
 ## Testing
 
