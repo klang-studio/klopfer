@@ -3,11 +3,11 @@
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-use nice_plug::prelude::{BoolParam, Enum, EnumParam, Param, ParamPtr, ParamSetter};
 use egui::{
     self, pos2, vec2, Align2, Color32, CornerRadius, Response, Sense, Shape, Stroke, StrokeKind,
     Ui, Widget,
 };
+use nice_plug::prelude::{BoolParam, Enum, EnumParam, Param, ParamPtr, ParamSetter};
 
 use super::theme;
 use crate::midi_learn::MidiLearn;

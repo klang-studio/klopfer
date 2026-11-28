@@ -3,18 +3,18 @@
 
 use std::sync::atomic::Ordering;
 
-use klopfer_dsp::{slot_index, NUM_LAYERS, PADS_PER_BANK};
-use nice_plug::prelude::*;
 use egui::{
     self, pos2, vec2, Align, Align2, Color32, CornerRadius, Layout, Rect, RichText, Sense, Stroke,
     StrokeKind, Ui,
 };
+use klopfer_dsp::{slot_index, NUM_LAYERS, PADS_PER_BANK};
+use nice_plug::prelude::*;
 
 use super::drop::DropTarget;
 use super::widgets::{choice, section, toggle, Knob};
 use super::{
-    bank_selector, browser, clear_pad, edit_tab, layers_tab, mod_tab, pad_status, pick_sample, rec_tab,
-    theme, waveform, Ctx, EditorState, Tab, View,
+    bank_selector, browser, clear_pad, edit_tab, layers_tab, mod_tab, pad_status, pick_sample,
+    rec_tab, theme, waveform, Ctx, EditorState, Tab, View,
 };
 use crate::bank::{PadStatus, Preview};
 use crate::params::note_name;
@@ -310,7 +310,9 @@ fn mini_wave(painter: &egui::Painter, area: Rect, peaks: &[(f32, f32)], color: C
             .min(peaks.len());
         let (lo, hi) = peaks[from..to]
             .iter()
-            .fold((f32::MAX, f32::MIN), |(l, h), &(lo, hi)| (l.min(lo), h.max(hi)));
+            .fold((f32::MAX, f32::MIN), |(l, h), &(lo, hi)| {
+                (l.min(lo), h.max(hi))
+            });
         let x = area.left() + col as f32 + 0.5;
         // At least a hairline, so silence still shows where the sample is
         let (top, bottom) = (mid - hi * scale, mid - lo * scale);
@@ -331,7 +333,9 @@ fn pad_editor(ui: &mut Ui, c: &Ctx, state: &mut EditorState) {
             slot.peaks.clone(),
             slot.status.clone(),
             slot.requested.clone(),
-            slot.sample.as_ref().map(|s| (s.len() as f64, s.sample_rate)),
+            slot.sample
+                .as_ref()
+                .map(|s| (s.len() as f64, s.sample_rate)),
         )
     };
     let playhead = c.bank.playheads[slot_index(pad, layer)].load(Ordering::Relaxed);

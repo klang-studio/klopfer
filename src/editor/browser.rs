@@ -118,13 +118,11 @@ pub(super) fn browser(ui: &mut Ui, c: &Ctx, state: &mut EditorState) {
         .corner_radius(egui::CornerRadius::same(6))
         .inner_margin(egui::Margin::same(6))
         .show(ui, |ui| {
-            ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    ui.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    folder(ui, c, state, &root);
-                });
+            ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                ui.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                folder(ui, c, state, &root);
+            });
         });
 
     drag_label(ui.ctx());
@@ -228,7 +226,10 @@ mod tests {
 
         let listing = Listing::read(&dir);
         assert_eq!(listing.dirs, vec![dir.join("Snares")]);
-        assert_eq!(listing.files, vec![dir.join("Clap.WAV"), dir.join("kick.wav")]);
+        assert_eq!(
+            listing.files,
+            vec![dir.join("Clap.WAV"), dir.join("kick.wav")]
+        );
         assert!(Listing::read(&dir.join("gone")).error.is_some());
 
         std::fs::remove_dir_all(&dir).unwrap();

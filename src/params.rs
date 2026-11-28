@@ -4,8 +4,8 @@ use klopfer_dsp::modulation::NUM_SLOTS;
 use klopfer_dsp::{
     EnvParams, FilterMode, LfoShape, ModSlot, ModSource, ModTarget, NUM_OUTPUTS, NUM_PADS,
 };
-use nice_plug::prelude::*;
 use nice_plug::params::persist::PersistentField;
+use nice_plug::prelude::*;
 use parking_lot::RwLock;
 use std::ops::Deref;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -163,6 +163,9 @@ pub enum LfoShapeParam {
     #[name = "S&H"]
     #[id = "sample_hold"]
     SampleHold,
+    #[name = "Smooth Random"]
+    #[id = "smooth_random"]
+    SmoothRandom,
 }
 
 impl From<LfoShapeParam> for LfoShape {
@@ -174,6 +177,7 @@ impl From<LfoShapeParam> for LfoShape {
             LfoShapeParam::SawDown => LfoShape::SawDown,
             LfoShapeParam::Square => LfoShape::Square,
             LfoShapeParam::SampleHold => LfoShape::SampleHold,
+            LfoShapeParam::SmoothRandom => LfoShape::SmoothRandom,
         }
     }
 }
@@ -998,5 +1002,27 @@ mod tests {
     fn enum_ids_are_stable_strings() {
         assert_eq!(ModTargetParam::ids().unwrap()[1], "pitch");
         assert_eq!(LfoShapeParam::ids().unwrap()[5], "sample_hold");
+        assert_eq!(LfoShapeParam::ids().unwrap()[6], "smooth_random");
+    }
+
+    #[test]
+    fn lfo_shape_params_map_to_dsp_shapes() {
+        for (i, (param, shape)) in [
+            (LfoShapeParam::Sine, LfoShape::Sine),
+            (LfoShapeParam::Triangle, LfoShape::Triangle),
+            (LfoShapeParam::SawUp, LfoShape::SawUp),
+            (LfoShapeParam::SawDown, LfoShape::SawDown),
+            (LfoShapeParam::Square, LfoShape::Square),
+            (LfoShapeParam::SampleHold, LfoShape::SampleHold),
+            (LfoShapeParam::SmoothRandom, LfoShape::SmoothRandom),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(LfoShape::from(param), shape);
+            // New shapes are appended, so the existing ones keep their index.
+            assert_eq!(param.to_index(), i);
+        }
+        assert_eq!(LfoShapeParam::variants().len(), 7);
     }
 }

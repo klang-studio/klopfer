@@ -2,8 +2,8 @@
 
 use std::sync::atomic::Ordering;
 
-use klopfer_dsp::PADS_PER_BANK;
 use egui::{self, vec2, Align2, CornerRadius, RichText, Sense, Stroke, Ui};
+use klopfer_dsp::PADS_PER_BANK;
 
 use super::drop::DropTarget;
 use super::widgets::{fader, toggle, Knob};

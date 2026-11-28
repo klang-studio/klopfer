@@ -15,10 +15,10 @@ License: GPL-3.0-or-later.
 - Per pad: tune ±48 st + fine, start/end, reverse, one-shot/gate mode, AHDSR, velocity
   sensitivity, LP/HP/BP filter with envelope and drive, pitch envelope, parametric EQ band,
   bit/sample rate reduction, volume, pan, mute, choke group (16), output (main + 15 stereo aux)
-- Modulation per pad: LFO (6 shapes, free or tempo-synced, retrigger), two AHDSR mod envelopes and
-  an 8 slot matrix. Sources: LFO, mod envelopes, amp envelope, velocity, random, noise. Targets:
-  pitch, cutoff, resonance, drive, pan, volume, sample start/end, LFO rate, bits, downsample, amp
-  attack/decay
+- Modulation per pad: LFO (7 shapes including sample & hold and smooth random, free or
+  tempo-synced, retrigger), two AHDSR mod envelopes and an 8 slot matrix. Sources: LFO, mod
+  envelopes, amp envelope, velocity, random, noise. Targets: pitch, cutoff, resonance, drive, pan,
+  volume, sample start/end, LFO rate, bits, downsample, amp attack/decay
 - MIDI learn: right-click any knob, toggle or fader. Assignments are stored in the project, not in
   kits, and work while the editor is closed
 - Slicing (tab EDIT): transient detection or a beat grid with tempo guess; slices go onto pads
@@ -58,13 +58,13 @@ vendor/               forks of nice-plug, baseview and egui-baseview (git submod
 ```
 
 `dsp/src` is synced from komponist's `sampler-core` (see the header of `dsp/src/lib.rs`). It builds on
-[klang-dsp](https://github.com/klang-studio/klang-dsp) and its `klang-synth` crate, which are expected
-in a checkout next to this repository (`../klang-dsp`).
+[klang-dsp](https://github.com/klang-studio/klang-dsp) and its `klang-synth` crate, git dependencies
+pinned to the same commit as komponist's (root `Cargo.toml`, `[workspace.dependencies]`), so a plain
+clone builds without any sibling checkout.
 
 ## Building
 
 ```bash
-git clone https://github.com/klang-studio/klang-dsp ../klang-dsp   # DSP primitives, see Layout
 git submodule update --init                     # patched dependencies in vendor/
 cargo xtask bundle klopfer --release            # target/bundled/Klopfer.{vst3,clap}
 cargo xtask bundle-universal klopfer --release  # macOS universal binary (arm64 + x86_64)
@@ -78,6 +78,34 @@ Linux needs the X11/OpenGL/Wayland development headers (e.g. `libx11-dev libxcur
 libxcb-dri2-0-dev libxcb-icccm4-dev libx11-xcb-dev libgl-dev libwayland-dev libasound2-dev
 libjack-dev`). The GUI runs on X11 and
 via XWayland.
+
+### Working on klang-dsp
+
+To work on klopfer and klang-dsp together, check out klang-dsp next to klopfer and patch both git
+dependencies (`klang-dsp` and `klang-synth`, which lives in its `klang-synth/` folder) to the local
+path. Do **not** edit the tracked `Cargo.toml` or `.cargo/config.toml` for this. Pick one:
+
+```bash
+# once per command (nothing to remember afterwards, affects nothing else):
+cargo --config 'patch."https://github.com/klang-studio/klang-dsp".klang-dsp.path="../klang-dsp"' \
+      --config 'patch."https://github.com/klang-studio/klang-dsp".klang-synth.path="../klang-dsp/klang-synth"' \
+      check --workspace
+
+# or for every clone below one folder: put this into <parent folder>/.cargo/config.toml
+# (cargo reads config files of all parent directories; clones elsewhere are not affected)
+[patch."https://github.com/klang-studio/klang-dsp"]
+klang-dsp = { path = "klang-dsp" }   # relative to the folder that contains the .cargo directory
+klang-synth = { path = "klang-dsp/klang-synth" }
+```
+
+While the patch is active cargo rewrites the klang-dsp entries in `Cargo.lock`; do not commit that
+change (`git checkout Cargo.lock`). When the klang-dsp change is pushed, set its commit hash as `rev`
+of both `klang-dsp` and `klang-synth` in the root `Cargo.toml` (they must share one `rev`, otherwise
+cargo builds two incompatible klang-dsp packages), run `cargo update -p klang-dsp` **without** the
+patch (no `--config` flags; comment out the `[patch…]` table of a parent `.cargo/config.toml` until
+the commit is done, otherwise cargo keeps the local packages), check that both entries in
+`Cargo.lock` have a `source = "git+…?rev=…"` line, and commit both with the klopfer change that needs
+it. Keep the `rev` in step with komponist, whose `sampler-core` `dsp/src` is synced from.
 
 ## Testing
 
