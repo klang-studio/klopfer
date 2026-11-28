@@ -1,6 +1,6 @@
 //! Realtime DSP building blocks for Klopfer.
 //!
-//! Synced from komponist's `sampler-core` (klang-studio/komponist, commit `7f8bcf5c`, 2026-11-28),
+//! Synced from komponist's `sampler-core` (klang-studio/komponist, commit `a06f80f9`, 2026-11-28),
 //! which began as a copy of this crate. Only this header differs from that copy, so a later sync
 //! can take the files as they are; issue and PR numbers in the comments refer to komponist.
 //!
