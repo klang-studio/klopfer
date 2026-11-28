@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use klopfer_dsp::{NUM_LAYERS, NUM_PADS};
 use egui::{self, Align2, CornerRadius, Rect, Stroke, StrokeKind};
+use klopfer_dsp::{NUM_LAYERS, NUM_PADS};
 
 use super::browser::BrowserDrag;
 use super::dialogs::Outcome;

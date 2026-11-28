@@ -3,14 +3,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use egui::{self, Align, Color32, CornerRadius, Layout, RichText, Stroke, Ui};
 use klopfer_dsp::{slot_index, NUM_LAYERS, NUM_PADS, NUM_SAMPLE_SLOTS, PADS_PER_BANK};
-use nice_plug::prelude::*;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::dpi::LogicalSize;
+use nice_plug::prelude::*;
 use nice_plug_egui::{
     create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use egui::{self, Align, Color32, CornerRadius, Layout, RichText, Stroke, Ui};
 
 use crate::bank::{PadStatus, Preview, SampleBank};
 use crate::layers::LayerConfig;

@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use klopfer_dsp::{NUM_LAYERS, NUM_PADS};
-use nice_plug::prelude::PluginState;
 use nice_plug::plugin::ParamValue;
+use nice_plug::prelude::PluginState;
 
 use crate::layers::{LayerConfig, LayerModeConfig, LayerSlotConfig};
 

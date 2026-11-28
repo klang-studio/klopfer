@@ -4,8 +4,8 @@ use klopfer_dsp::modulation::NUM_SLOTS;
 use klopfer_dsp::{
     EnvParams, FilterMode, LfoShape, ModSlot, ModSource, ModTarget, NUM_OUTPUTS, NUM_PADS,
 };
-use nice_plug::prelude::*;
 use nice_plug::params::persist::PersistentField;
+use nice_plug::prelude::*;
 use parking_lot::RwLock;
 use std::ops::Deref;
 use std::sync::atomic::{AtomicU64, Ordering};

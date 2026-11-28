@@ -1,7 +1,7 @@
 //! Waveform display with draggable start and end markers and the amp envelope on top.
 
-use nice_plug::prelude::ParamSetter;
 use egui::{self, pos2, vec2, Align2, CornerRadius, Rect, Sense, Stroke, Ui};
+use nice_plug::prelude::ParamSetter;
 
 use super::theme;
 use crate::bank::PadStatus;
@@ -234,7 +234,10 @@ fn envelope(painter: &egui::Painter, rect: Rect, pad: &PadParams, playback: Play
         x = (x + 1.0).min(x1);
     }
 
-    painter.add(egui::Shape::line(points, Stroke::new(1.5f32, theme::ACCENT)));
+    painter.add(egui::Shape::line(
+        points,
+        Stroke::new(1.5f32, theme::ACCENT),
+    ));
 }
 
 #[cfg(test)]

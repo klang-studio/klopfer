@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use klopfer_dsp::{slot_index, NUM_LAYERS};
 use egui::{self, RichText, Ui};
+use klopfer_dsp::{slot_index, NUM_LAYERS};
 
 use super::drop::DropTarget;
 use super::widgets::plain_choice;

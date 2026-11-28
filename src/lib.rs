@@ -11,8 +11,8 @@ use klopfer_dsp::{
     slot_index, Engine, PadLayers, PadSettings, Sample, SampleSource, NUM_LAYERS, NUM_OUTPUTS,
     NUM_PADS,
 };
-use nice_plug::prelude::*;
 use nice_plug::midi::Key;
+use nice_plug::prelude::*;
 use nice_plug::util::permit_alloc;
 use nice_plug_egui::EguiEditorState;
 
