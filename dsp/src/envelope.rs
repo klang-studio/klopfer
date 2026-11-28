@@ -4,17 +4,8 @@
 /// Below this level an envelope counts as silent.
 pub const SILENCE: f32 = 1e-4;
 
-/// `ln(1000)`: an exponential segment of length `T` covers 60 dB.
-const LN_1000: f32 = 6.907_755;
-
 /// Per-sample coefficient for an exponential segment that decays by 60 dB in `secs`.
-pub fn exp_coeff(secs: f32, sample_rate: f32) -> f32 {
-    if secs <= 0.0 {
-        0.0
-    } else {
-        (-LN_1000 / (secs * sample_rate)).exp()
-    }
-}
+pub use klang_dsp::one_pole::t60_coeff as exp_coeff;
 
 /// Precomputed AHDSR coefficients.
 #[derive(Debug, Clone, Copy, PartialEq)]

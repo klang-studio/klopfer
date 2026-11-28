@@ -1,8 +1,11 @@
 [package]
 name = "klopfer_dsp"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Realtime DSP building blocks for Klopfer"
 
 [dependencies]
+# Sibling checkout of klang-studio/klang-dsp (also holds klang-synth), as komponist uses it.
+klang-dsp = { path = "../../klang-dsp" }
+klang-synth = { path = "../../klang-dsp/klang-synth" }

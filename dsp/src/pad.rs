@@ -1,8 +1,8 @@
 //! Per-pad settings. [`PadParams`] holds user-facing values, [`PadSettings`] the derived,
 //! sample-rate dependent coefficients the voices use.
 
-use crate::biquad::BiquadCoeffs;
-use crate::envelope::{exp_coeff, AhdsrCoeffs};
+use crate::biquad::{self, BiquadCoeffs};
+use crate::envelope::{AhdsrCoeffs, exp_coeff};
 use crate::modulation::{LfoShape, ModSlot, NUM_SLOTS};
 use crate::svf::SvfMode;
 
@@ -245,7 +245,7 @@ impl PadSettings {
             drive: p.drive.clamp(0.0, 1.0),
             pitch_env_semis: p.pitch_env_semis,
             pitch_env_coeff: exp_coeff(p.pitch_env_decay_ms / 1000.0, sample_rate),
-            eq: BiquadCoeffs::peaking(p.eq_freq_hz, p.eq_q, p.eq_gain_db, sample_rate),
+            eq: biquad::peaking(p.eq_freq_hz, p.eq_q, p.eq_gain_db, sample_rate),
             bits: p.bits,
             downsample: p.downsample,
             lfo_shape: p.lfo_shape,

@@ -1,13 +1,17 @@
 //! A single playing sample.
 
+use klang_dsp::units::semitones_to_ratio;
+
 use crate::biquad::Biquad;
 use crate::envelope::{Ahdsr, AhdsrCoeffs, DecayEnv};
 use crate::lofi::LoFi;
 use crate::modulation::{
-    Lfo, ModValues, Rng, Sources, BITS_RANGE, CUTOFF_RANGE_OCT, DOWNSAMPLE_RANGE_OCT,
-    LFO_RATE_RANGE_OCT, PITCH_RANGE_SEMIS, TIME_RANGE_OCT,
+    BITS_RANGE, CUTOFF_RANGE_OCT, DOWNSAMPLE_RANGE_OCT, LFO_RATE_RANGE_OCT, Lfo, ModValues,
+    PITCH_RANGE_SEMIS, Rng, Sources, TIME_RANGE_OCT,
 };
 use crate::pad::PadSettings;
+use crate::pitch::PitchReader;
+use crate::playback::Playback;
 use crate::sample::Sample;
 use crate::svf::Svf;
 
@@ -21,6 +25,9 @@ pub(crate) struct VoiceStart {
     pub layer_gain: f32,
     pub layer_tune: f32,
     pub lfo_phase: f32,
+    pub playback: Option<Playback>,
+    pub note_id: Option<u32>,
+    pub channel: Option<u8>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -30,12 +37,20 @@ pub(crate) struct Voice {
     pub slot: usize,
     /// Monotonic trigger counter, used to find the oldest voice when stealing
     pub id: u64,
+    pub playback: Option<Playback>,
+    pub note_id: Option<u32>,
+    pub channel: Option<u8>,
 
     pos: f64,
+    pitch_reader: Option<PitchReader>,
     velocity: f32,
     velocity_gain: f32,
     layer_gain: f32,
     layer_tune: f32,
+    gain: f32,
+    pan: f32,
+    tune: f32,
+    drive: f32,
     /// Per-note value for the random mod source
     random: f32,
     /// Normalized start offset from note-on modulation
@@ -44,7 +59,7 @@ pub(crate) struct Voice {
     own_amp: Option<AhdsrCoeffs>,
     /// `1.0` while playing normally, fades to `0.0` when choked
     choke_gain: f32,
-    choking: bool,
+    pub(crate) choking: bool,
     /// LFO rate modulation from the previous sample (the LFO can't modulate itself instantly)
     lfo_rate_mod: f32,
 
@@ -61,6 +76,11 @@ pub(crate) struct Voice {
 }
 
 impl Voice {
+    pub fn matches_note(&self, note_id: Option<u32>, channel: Option<u8>) -> bool {
+        note_id.is_none_or(|id| self.note_id == Some(id))
+            && channel.is_none_or(|ch| self.channel == Some(ch))
+    }
+
     pub fn start(&mut self, id: u64, v: VoiceStart, sample: &Sample, s: &PadSettings, seed: u32) {
         let mut rng = Rng::new(seed);
         *self = Self {
@@ -68,10 +88,17 @@ impl Voice {
             pad: v.pad,
             slot: v.slot,
             id,
+            playback: v.playback,
+            note_id: v.note_id,
+            channel: v.channel,
             velocity: v.velocity.clamp(0.0, 1.0),
             velocity_gain: 1.0 - s.velocity_sens * (1.0 - v.velocity.clamp(0.0, 1.0)),
             layer_gain: v.layer_gain,
             layer_tune: v.layer_tune,
+            gain: s.gain,
+            pan: s.pan,
+            tune: s.tune,
+            drive: s.drive,
             random: rng.unipolar(),
             choke_gain: 1.0,
             ..Self::default()
@@ -96,7 +123,9 @@ impl Voice {
         }
 
         let len = sample.len() as f64;
-        self.pos = if s.reverse {
+        self.pos = if let Some(playback) = &self.playback {
+            playback.start(self.start_offset)
+        } else if s.reverse {
             s.end as f64 * len - 1.0
         } else {
             (s.start + self.start_offset).clamp(0.0, 1.0) as f64 * len
@@ -115,6 +144,9 @@ impl Voice {
     }
 
     pub fn release(&mut self) {
+        if let Some(playback) = &mut self.playback {
+            playback.released = true;
+        }
         self.amp.release();
         self.env1.release();
         self.env2.release();
@@ -145,7 +177,14 @@ impl Voice {
         s: &PadSettings,
         sample_rate: f32,
         choke_step: f32,
+        glide: f32,
     ) -> (f32, f32) {
+        // Start at the current pad state on note-on; glide later pad edits without stepping
+        // the amplitude, read increment or saturation of an already sounding sample.
+        chase(&mut self.gain, s.gain, glide);
+        chase(&mut self.pan, s.pan, glide);
+        chase(&mut self.tune, s.tune, glide);
+        chase(&mut self.drive, s.drive, glide);
         // Modulation sources and matrix
         let m = if s.num_slots > 0 {
             let lfo_rate = s.lfo_rate_hz * (self.lfo_rate_mod * LFO_RATE_RANGE_OCT).exp2();
@@ -163,32 +202,58 @@ impl Voice {
             ModValues::default()
         };
 
-        let len = sample.len() as f64;
-        let start = (s.start + self.start_offset).clamp(0.0, 1.0) as f64 * len;
-        let end = (s.end + m.end).clamp(0.0, 1.0) as f64 * len;
-        if self.pos < start || self.pos >= end || end - start < 1.0 {
-            self.active = false;
-            return (0.0, 0.0);
-        }
-
-        let mut x = sample.read(self.pos);
-
-        let pitch = s.tune + self.layer_tune - sample.baked_pitch
+        let pitch = self.tune + self.layer_tune - sample.baked_pitch
             + s.pitch_env_semis * self.pitch_env.next(s.pitch_env_coeff)
             + m.pitch * PITCH_RANGE_SEMIS;
-        let rate = (sample.sample_rate / sample_rate) as f64 * (pitch / 12.0).exp2() as f64;
-        if s.reverse {
-            self.pos -= rate;
+        let ratio = f64::from(semitones_to_ratio(pitch));
+        let rate = f64::from(sample.sample_rate / sample_rate) * ratio;
+        let mut x = if let Some(playback) = &mut self.playback {
+            if !playback.contains(self.pos) {
+                self.active = false;
+                return (0.0, 0.0);
+            }
+            let clock_rate = if playback.independent_pitch {
+                f64::from(sample.sample_rate) / f64::from(sample_rate)
+            } else {
+                rate
+            };
+            let value =
+                if playback.independent_pitch && (pitch != 0.0 || self.pitch_reader.is_some()) {
+                    let phase = self.pitch_reader.get_or_insert_with(|| {
+                        PitchReader::new(playback, self.pos, sample_rate, clock_rate, self.id)
+                    });
+                    let (l, r) =
+                        phase.render(sample, playback, self.pos, clock_rate * ratio, clock_rate);
+                    let gain = playback.fade_gain(self.pos);
+                    (l * gain, r * gain)
+                } else {
+                    playback.read(sample, self.pos, true)
+                };
+            self.pos = playback.advance(self.pos, clock_rate);
+            value
         } else {
-            self.pos += rate;
-        }
+            let len = sample.len() as f64;
+            let start = (s.start + self.start_offset).clamp(0.0, 1.0) as f64 * len;
+            let end = (s.end + m.end).clamp(0.0, 1.0) as f64 * len;
+            if self.pos < start || self.pos >= end || end - start < 1.0 {
+                self.active = false;
+                return (0.0, 0.0);
+            }
+            let value = sample.read(self.pos);
+            if s.reverse {
+                self.pos -= rate;
+            } else {
+                self.pos += rate;
+            }
+            value
+        };
 
         let bits = (s.bits + m.bits * BITS_RANGE).clamp(2.0, 24.0);
         let downsample =
             (s.downsample * (m.downsample * DOWNSAMPLE_RANGE_OCT).exp2()).clamp(1.0, 64.0);
         x = self.lofi.process(bits, downsample, x);
 
-        let drive = (s.drive + m.drive).clamp(0.0, 1.0);
+        let drive = (self.drive + m.drive).clamp(0.0, 1.0);
         if drive > 0.0 {
             let k = 1.0 + 15.0 * drive * drive;
             let norm = k.sqrt().recip();
@@ -221,11 +286,19 @@ impl Voice {
             * self.velocity_gain
             * self.layer_gain
             * self.choke_gain
-            * s.gain
+            * self.gain
             * (1.0 + m.volume).max(0.0);
-        let pan = (s.pan + m.pan).clamp(-1.0, 1.0);
-        let pan_l = (1.0 - pan).min(1.0);
-        let pan_r = (1.0 + pan).min(1.0);
+        let (pan_l, pan_r) = klang_dsp::pan::balance(self.pan + m.pan);
         (x.0 * gain * pan_l, x.1 * gain * pan_r)
     }
+}
+
+#[inline]
+fn chase(value: &mut f32, target: f32, glide: f32) {
+    let delta = target - *value;
+    *value = if delta.abs() < 1e-6 {
+        target
+    } else {
+        *value + glide * delta
+    };
 }

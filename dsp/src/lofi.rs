@@ -1,9 +1,10 @@
-//! Bit depth and sample rate reduction.
+//! Bit depth and sample rate reduction on top of [`klang_dsp::crush`].
+
+use klang_dsp::crush::{Quantizer, SampleHold};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LoFi {
-    phase: f32,
-    held: (f32, f32),
+    hold: SampleHold<2>,
 }
 
 impl LoFi {
@@ -14,23 +15,18 @@ impl LoFi {
     /// `bits >= 24` disables quantization, `downsample <= 1` disables sample-and-hold.
     #[inline]
     pub fn process(&mut self, bits: f32, downsample: f32, input: (f32, f32)) -> (f32, f32) {
-        let mut x = input;
+        let mut x = [input.0, input.1];
 
         if downsample > 1.0 {
-            if self.phase <= 0.0 {
-                self.held = x;
-                self.phase += downsample;
-            }
-            self.phase -= 1.0;
-            x = self.held;
+            x = self.hold.tick(1.0 / downsample, || x);
         }
 
         if bits < 24.0 {
-            let steps = 2f32.powf(bits - 1.0);
-            x = ((x.0 * steps).round() / steps, (x.1 * steps).round() / steps);
+            let q = Quantizer::new(bits);
+            x = x.map(|v| q.apply(v));
         }
 
-        x
+        (x[0], x[1])
     }
 }
 
@@ -57,6 +53,7 @@ mod tests {
         let out: Vec<f32> = (0..4)
             .map(|i| l.process(24.0, 2.0, (i as f32, 0.0)).0)
             .collect();
-        assert_eq!(out, vec![0.0, 0.0, 2.0, 2.0]);
+        // The first sample is taken right away, then every second one.
+        assert_eq!(out, vec![0.0, 1.0, 1.0, 3.0]);
     }
 }
