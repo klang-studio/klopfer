@@ -15,10 +15,10 @@ License: GPL-3.0-or-later.
 - Per pad: tune ±48 st + fine, start/end, reverse, one-shot/gate mode, AHDSR, velocity
   sensitivity, LP/HP/BP filter with envelope and drive, pitch envelope, parametric EQ band,
   bit/sample rate reduction, volume, pan, mute, choke group (16), output (main + 15 stereo aux)
-- Modulation per pad: LFO (6 shapes, free or tempo-synced, retrigger), two AHDSR mod envelopes and
-  an 8 slot matrix. Sources: LFO, mod envelopes, amp envelope, velocity, random, noise. Targets:
-  pitch, cutoff, resonance, drive, pan, volume, sample start/end, LFO rate, bits, downsample, amp
-  attack/decay
+- Modulation per pad: LFO (7 shapes including sample & hold and smooth random, free or
+  tempo-synced, retrigger), two AHDSR mod envelopes and an 8 slot matrix. Sources: LFO, mod
+  envelopes, amp envelope, velocity, random, noise. Targets: pitch, cutoff, resonance, drive, pan,
+  volume, sample start/end, LFO rate, bits, downsample, amp attack/decay
 - MIDI learn: right-click any knob, toggle or fader. Assignments are stored in the project, not in
   kits, and work while the editor is closed
 - Slicing (tab EDIT): transient detection or a beat grid with tempo guess; slices go onto pads
