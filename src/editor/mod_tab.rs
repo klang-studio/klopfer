@@ -25,7 +25,9 @@ pub(super) fn show(ui: &mut Ui, c: &Ctx, pad: usize) {
         section(ui, "LFO", |ui| {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                choice(ui, &p.lfo_shape, s, 76.0);
+                // Wide enough for the longest shape, "Smooth Random", so the section keeps its
+                // width when the shape changes
+                choice(ui, &p.lfo_shape, s, 124.0);
                 toggle(ui, &p.lfo_retrigger, s, "RETRIG");
             });
             ui.add_space(4.0);
